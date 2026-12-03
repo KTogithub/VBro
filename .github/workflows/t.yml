@@ -1,0 +1,50 @@
+name: 手动运行组播扫描
+on:
+  workflow_dispatch:
+
+jobs:
+  run-zubo-script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v5
+
+      - name: 设置 Python 环境
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: 验证 Python 版本
+        run: python --version
+
+      - name: 查看仓库完整目录结构
+        run: ls -R
+
+      - name: 安装依赖库
+        run: pip install requests
+
+      - name: 执行组播扫描脚本
+        run: python -u zubo.py
+        env:
+          PYTHONUTF8: 1
+
+      - name: 查看生成的结果文件
+        run: |
+          echo "=== 根目录文件 ==="
+          ls -la *.txt *.m3u 2>/dev/null || echo "根目录无结果文件"
+          echo "=== ip 目录文件 ==="
+          ls -la ip/ 2>/dev/null || echo "ip目录无文件"
+
+      - name: 提交更新结果到仓库
+        run: |
+          git config --local user.email "actions@github.com"
+          git config --local user.name "GitHub Actions"
+          git add --all *.txt *.m3u ip/ 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "无文件变更，跳过提交"
+            exit 0
+          fi
+          git commit -m "自动更新组播源 $(date +'%Y-%m-%d %H:%M')"
+          git push
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
